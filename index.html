@@ -114,9 +114,9 @@ select{border-radius:28px;border-right:17px solid transparent;background:#0c0a24
 #dots button:after{content:"";width:100%;height:5px;background:#ffffff44;border-radius:8px}
 #dots button[aria-pressed=true]:after{background:var(--pulse)}
 .display{position:relative;display:grid;place-items:center;min-height:220px;background:radial-gradient(ellipse,#5f28bfa6,transparent 72%)}
-.display img{width:58%;max-height:93%;position:absolute;object-fit:contain;filter:drop-shadow(0 10px 16px #0c0a29a8)}
-.display img+img{width:42%;right:4%;top:9%;transform:rotate(10deg)}
-.display:has(img+img) img:first-child{left:7%;bottom:8%}
+.display img{width:58%;max-height:86%;position:absolute;object-fit:contain;filter:drop-shadow(0 10px 16px #0c0a29a8)}
+.display img+img{width:42%;right:5%;transform:rotate(8deg)}
+.display:has(img+img) img:first-child{width:50%;left:4%}
 .helpgrid{display:grid;grid-template-columns:1fr 1.5fr;gap:8%}
 .helpgrid .primary{width:fit-content;margin:20px 0 10px}
 .address{font-size:15px}
@@ -383,7 +383,11 @@ updates.forEach((u,i)=>{
     $('.update-copy h3').textContent=u[1]
     $('.update-copy p').textContent=u[2]
     $('.display').replaceChildren(...u.slice(3).map(file=>{
-      const img=new Image();img.src='showcase/'+file+'.webp';img.alt='';return img
+      const img=new Image()
+      img.alt=''
+      img.decoding='async'
+      img.src='showcase/'+file+'.webp'+(file.startsWith('avatar')?'?v=hd1':'')
+      return img
     }))
     for(const b of $('#dots').children)b.setAttribute('aria-pressed',String(b===button))
   }
