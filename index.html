@@ -78,7 +78,12 @@ i,.controls button,.close{justify-content:center;width:44px;height:44px;backgrou
 .pic img{position:absolute;max-width:100%;height:92%;object-fit:contain;filter:drop-shadow(0 4px 16px #11082488);transition:transform .4s}
 .battle .pic img{height:81%;left:-11%;transform:scaleX(-1)}
 .battle .pic img+img{left:auto;right:-11%;transform:none}
-.level .pic img,.cup .pic img{height:84%;bottom:4%}
+.cup .pic img{height:84%;bottom:4%}
+.level .pic{z-index:2}
+.level .pic img{width:76%;height:61%;object-fit:cover;object-position:50% 35%;left:-6%;top:2%;mask-image:radial-gradient(ellipse closest-side,#000 61%,transparent 100%);filter:none}
+.level .pic img+img{left:auto;right:-6%;top:36%;height:60%;width:76%;object-position:50% 38.5%;mask-image:radial-gradient(ellipse closest-side,#000 68%,transparent 100%)}
+.progress-tip{color:#ffcb68;font-size:16px;font-weight:700;min-height:44px;margin:0 0 8px}
+.progress-tip:hover{text-decoration:underline}
 .card strong,.card>span:last-of-type,.card i{position:relative;z-index:2}
 .card strong{font-size:clamp(21px,1.8vw,26px);letter-spacing:-.03em}
 .card>span:last-of-type{color:#efeafa;font-size:14px;margin-top:6px;line-height:1.4;padding-right:29px}
@@ -287,7 +292,7 @@ dialog{padding:18px}
 <button class="card solo" data-guide="0"><span class="pic"><img src="showcase/BattleMacaw.webp" alt=""></span><strong>Solo play</strong><span>Chase a perfect combo.</span><i><svg><use href="#arrow"/></svg></i></button>
 <button class="card battle" data-guide="1"><span class="pic"><img src="showcase/BattlePrivate.webp" alt=""><img src="showcase/BattleRanked.webp" alt=""></span><strong>Live battles</strong><span>Go head-to-head online.</span><i><svg><use href="#arrow"/></svg></i></button>
 <button class="card cup" data-guide="2"><span class="pic"><img src="showcase/RushChest.webp" alt=""></span><strong>Island Cup</strong><span>Win prizes for your island.</span><i><svg><use href="#arrow"/></svg></i></button>
-<button class="card level" data-guide="3"><span class="pic"><img src="showcase/avatar814.webp" alt=""></span><strong>Level up</strong><span>Earn XP and go Prestige.</span><i><svg><use href="#arrow"/></svg></i></button>
+<button class="card level" data-guide="3"><span class="pic"><img src="showcase/level.webp?v=2" alt=""><img src="showcase/prestige.webp" alt=""></span><strong>Level up</strong><span>Earn XP and go Prestige.</span><i><svg><use href="#arrow"/></svg></i></button>
 </div>
 </section>
 <section id="songs" class="wrap block">
@@ -333,7 +338,7 @@ dialog{padding:18px}
 <footer class="wrap"><a href="#home" class="brand"><img width="36" height="36" alt="" src="showcase/rr.png">RIDDIM RUSH</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms and Conditions</a><a href="delete.html">Delete account</a><span>© Nexora Digital Ventures LLC</span></footer>
 <dialog aria-labelledby="slideTitle">
 <button class="close" aria-label="Close"><svg><use href="#x"/></svg></button>
-<div class="slide"><img id="screen" alt=""><div><small></small><h3 id="slideTitle"></h3><p></p><div class="controls"><button aria-label="Previous tip"><svg><use href="#arrow"/></svg></button><button aria-label="Next tip"><svg><use href="#arrow"/></svg></button></div></div></div>
+<div class="slide"><img id="screen" alt=""><div><small></small><h3 id="slideTitle"></h3><p></p><button class="progress-tip" hidden></button><div class="controls"><button aria-label="Previous tip"><svg><use href="#arrow"/></svg></button><button aria-label="Next tip"><svg><use href="#arrow"/></svg></button></div></div></div>
 </dialog>
 <script type="module">const $=s=>document.querySelector(s)
 const menu=$('#menu'),nav=$('#nav')
@@ -351,14 +356,19 @@ const guide=[
   ['solo2','Catch the beat','Watch the three lanes. Tap each circle as it reaches the matching ring. Hold the long notes until the trail ends. Start on Easy and work up to Legendary.'],
   ['play29','Battle online','Join a ranked battle or invite up to five friends to a private room. Keep your streak going and time your powers to take the lead.'],
   ['podium','Play for your island','Improve your best scores to add Island Cup points. Each week, contributors on the top three islands earn prizes.'],
-  ['level','Go Prestige','Finish songs to earn XP and collect level badges. Reach level 100 to go Prestige, earn rewards and start your next climb.']
+  ['level','Level up','Finish songs to earn XP. Watch your badge change as you climb toward level 100.'],
+  ['prestige','Go Prestige','At level 100, claim a Prestige crest and start again at level 1. You keep your songs, gear and level 100 perks.']
 ]
 const dialog=$('dialog')
 let current=0
 function slide(index){
   current=(index+guide.length)%guide.length
   const [image,title,copy]=guide[current]
-  $('#screen').src='showcase/'+image+'.webp'
+  $('#screen').src='showcase/'+image+'.webp'+(image==='level'?'?v=2':'')
+  const tip=$('.progress-tip')
+  tip.hidden=image!=='level'&&image!=='prestige'
+  tip.textContent=image==='level'?'See Prestige →':'← See Level up'
+  tip.onclick=()=>slide(image==='level'?current+1:current-1)
   $('#screen').alt=title+' in Riddim Rush'
   $('.slide small').textContent='How to play  ·  '+(current+1)+' / '+guide.length
   $('#slideTitle').textContent=title
