@@ -100,7 +100,7 @@ select{border-radius:28px;border-right:17px solid transparent;background:#0c0a24
 .tracks:empty{display:none}
 .track{min-width:0;scroll-snap-align:start;overflow-wrap:anywhere}
 .cover{aspect-ratio:1;position:relative;isolation:isolate;background:radial-gradient(circle,#ffb330 1%,#ff5d89 3% 14%,#181035 15%,#040623 50%,#7943ef);border-radius:20px;overflow:hidden;margin-bottom:12px;box-shadow:inset 0 0 0 1px var(--edge)}
-.cover img{position:absolute;width:100%;height:100%;object-fit:cover;inset:0;z-index:-1}
+.cover img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0;z-index:-1}
 .cover small,.cover span{position:absolute;left:12px;top:12px;border-radius:18px;background:#ffc461;padding:4px 10px;color:#2a0e24;font-size:11px;font-weight:750;letter-spacing:.07em}
 .cover span{top:auto;bottom:12px;background:#100b22e6;color:white;font-size:13px;letter-spacing:0}
 .track h3{font-size:21px;letter-spacing:-.015em;line-height:1.24}
@@ -411,20 +411,49 @@ function text(tag,value){
   el.textContent=value
   return el
 }
+function vinyl(cover,song){
+  const hue=Array.from(song.title).reduce((h,c)=>(h*31+c.codePointAt(0))%360,0)
+  cover.style.setProperty('--tone',String(hue))
+  const symbol=text('b','♫');symbol.setAttribute('aria-hidden','true');cover.prepend(symbol)
+}
+const thumbnails=new Map()
+const observer=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(!isIntersecting||!target.isConnected)continue
+    observer.unobserve(target)
+    showThumbnail(target)
+  }
+},{root:tracks,rootMargin:'0px 300px'})
+async function showThumbnail(target){
+  const id=target.dataset.version
+  if(!thumbnails.has(id))thumbnails.set(id,request('rush_song_cover',{version_id:id}))
+  const pending=thumbnails.get(id)
+  try{
+    const bytes=await pending
+    if(typeof bytes!=='string'||!/^UklGR[A-Za-z0-9+/=]{20,174760}$/.test(bytes))throw Error()
+    const img=new Image();img.alt=''
+    img.src='data:image/webp;base64,'+bytes
+    await img.decode()
+    if(target.isConnected)target.querySelector('b')?.replaceWith(img)
+  }catch{
+    if(thumbnails.get(id)===pending)thumbnails.delete(id)
+    target.dataset.retry='true'
+  }
+}
 function track(song){
   const card=document.createElement('article'),cover=document.createElement('div')
   card.className='track'
   cover.className='cover'
-  // Only request files from our packaged artwork. Unrecognized tracks get a vinyl label.
-  const slug=song.title.toLowerCase().replace(/[^a-z]/g,'')
-  if(song.artist==='Riddim Rush'&&art.has(slug)){
-    const img=new Image();img.src='showcase/'+slug+'.webp';img.alt=''
-    img.onerror=()=>img.remove()
+  if(art.has(song.cover)){
+    const img=new Image();img.alt='';img.src='showcase/'+song.cover+'.webp'
+    img.onerror=()=>{img.remove();vinyl(cover,song)}
     cover.append(img)
   }else{
-    const hue=Array.from(song.title).reduce((h,c)=>(h*31+c.codePointAt(0))%360,0)
-    cover.style.setProperty('--tone',String(hue))
-    const symbol=text('b','♫');symbol.setAttribute('aria-hidden','true');cover.append(symbol)
+    vinyl(cover,song)
+    if(typeof song.cover==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(song.cover)){
+      cover.dataset.version=song.cover
+      observer.observe(cover)
+    }
   }
   if(song.latest)cover.append(text('small','NEW'))
   if(song.level)cover.append(text('span','Level '+song.level))
@@ -437,32 +466,45 @@ function render(reset=false){
   const q=search.value.trim().toLowerCase()
   const shown=songs.filter(s=>(s.title+' '+s.artist).toLowerCase().includes(q)&&[true,s.latest,!s.level,s.level>0][filter.selectedIndex])
   notice.textContent=!songs.length?'No songs are active right now.':!shown.length?'No matching songs. Try another search or filter.':q||filter.selectedIndex?shown.length+' of '+songs.length+' songs':''
+  observer.disconnect()
   tracks.replaceChildren(...shown.map(track))
   if(reset)tracks.scrollLeft=0
   controls()
 }
 search.oninput=filter.onchange=()=>render(true)
+async function request(endpoint,body){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000)
+  try{
+    const response=await fetch('https://hqcwmawyymvsbwodtzvz.supabase.co/rest/v1/rpc/'+endpoint,{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',
+      headers:{apikey:'sb_publishable_-H5wbOGn3ly0RTNxEfbZng_gNauzJP_','Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal})
+    if(!response.ok)throw Error()
+    return await response.json()
+  }finally{clearTimeout(timer)}
+}
 async function refresh(){
   if(busy||document.hidden)return
   busy=true
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000)
   try{
-    const response=await fetch('https://hqcwmawyymvsbwodtzvz.supabase.co/rest/v1/rpc/rush_showcase',{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',
-      headers:{apikey:'sb_publishable_-H5wbOGn3ly0RTNxEfbZng_gNauzJP_','Content-Type':'application/json'},body:'{}',signal:controller.signal})
-    if(!response.ok)throw Error()
-    const result=await response.json()
+    const result=await request('rush_showcase',{})
     if(!Array.isArray(result)||!result.every(s=>typeof s.title==='string'&&typeof s.artist==='string'&&Number.isInteger(s.level)&&typeof s.latest==='boolean'))throw Error()
     const changed=!loaded||JSON.stringify(songs)!==JSON.stringify(result)
     loaded=true;retry.hidden=true
     songs=result
     $('#total').textContent=songs.length
-    if(changed)render()
+    if(changed){
+      const active=new Set(songs.map(s=>s.cover))
+      for(const id of thumbnails.keys())if(!active.has(id))thumbnails.delete(id)
+      render()
+    }else for(const cover of tracks.querySelectorAll('[data-retry]')){
+      delete cover.dataset.retry
+      observer.observe(cover)
+    }
   }catch{
-    loaded=false;songs=[];tracks.replaceChildren();controls()
+    loaded=false;songs=[];observer.disconnect();thumbnails.clear();tracks.replaceChildren();controls()
     $('#total').textContent='—'
     notice.textContent='The song list is temporarily unavailable.'
     retry.hidden=false
-  }finally{clearTimeout(timer);busy=false}
+  }finally{busy=false}
 }
 retry.onclick=refresh
 document.addEventListener('visibilitychange',refresh)
